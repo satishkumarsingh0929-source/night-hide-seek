@@ -1706,7 +1706,15 @@ input[type="password"] {
   justify-content: center;
   gap: 1px;
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+.act-btn.pressed {
+  filter: brightness(1.28);
 }
 
 .act-ico { font-size: 1.32rem; line-height: 1; }

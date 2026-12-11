@@ -72,7 +72,7 @@
     WALL_H: 8.6,
     MAX_PLAYERS: 10,
     LOBBY_COUNTDOWN: 15,     // 15s settling phase before Host / Player starts manually
-    HIDE_LIGHT_DURATION: 10, // 10s Lights ON to hide
+    HIDE_LIGHT_DURATION: 30, // 30s Lights ON to hide
     FIND_DARK_DURATION: 60,  // 60s Lights OFF (dark) for Police to find with torch
     TOTAL_ROUNDS: 3,         // Default rounds (editable in staging room)
     PLAYER_RADIUS: 0.48,
@@ -2810,7 +2810,9 @@
      ========================================================= */
   function syncHomeUI() {
     dom.homePlayerName.textContent = profile.name;
-    dom.profileNameInput.value = profile.name;
+    if (document.activeElement !== dom.profileNameInput && lkbd.targetInput !== dom.profileNameInput) {
+      dom.profileNameInput.value = profile.name;
+    }
     const lvl = 1 + Math.floor((profile.wins * 2 + profile.games) / 3);
     dom.homeLevel.textContent = `LV ${lvl}`;
     dom.homeWinsTxt.textContent = `${profile.wins} Wins`;
@@ -3297,7 +3299,7 @@
     'Shhh stay quiet behind cover!',
     'Police flash just swept right past me!',
     'Hide inside the scrapped truck or cabin!',
-    'Wait for the 10s lights/day to relocate!',
+    'Wait for the 30s lights/day to relocate!',
     'Don\'t move while the beam is close 🤫',
     'Watch out for the bright inner flash!',
   ];
@@ -3740,9 +3742,32 @@
     dom.landscapeKbd.classList.remove('hidden');
   }
 
+  function commitProfileName(finalize = false) {
+    if (!dom.profileNameInput) return;
+    const raw = dom.profileNameInput.value.slice(0, 14);
+    const cleaned = raw.trim();
+    if (finalize) {
+      profile.name = cleaned || 'Player';
+      dom.profileNameInput.value = profile.name;
+      dom.homePlayerName.textContent = profile.name;
+      saveProfile();
+      if (isOnlineRoom()) {
+        net.send({ type: 'update_prefs', name: profile.name });
+      }
+    } else if (cleaned) {
+      profile.name = cleaned;
+      dom.homePlayerName.textContent = profile.name;
+      saveProfile();
+    }
+  }
+
   function closeLandscapeKeyboard() {
+    const prevTarget = lkbd.targetInput;
     lkbd.targetInput = null;
     if (dom.landscapeKbd) dom.landscapeKbd.classList.add('hidden');
+    if (prevTarget === dom.profileNameInput) {
+      commitProfileName(true);
+    }
   }
 
   function handleLandscapeKey(rawKey, charVal) {
@@ -4120,8 +4145,8 @@
     dom.bannerIcon.textContent = isPolice ? '👮' : '🥷';
     dom.bannerLabel.textContent = isPolice ? 'YOU ARE THE POLICE!' : 'YOU ARE A HIDER!';
     dom.bannerDesc.textContent = isPolice
-      ? '10s Lights ON while Hiders scatter — then 60s BLACKOUT! Use your Torch to catch everyone!'
-      : '10s Lights ON! Run & hide before the 60s blackout! Only Police has a Torch!';
+      ? '30s Lights ON while Hiders scatter — then 60s BLACKOUT! Use your Torch to catch everyone!'
+      : '30s Lights ON! Run & hide before the 60s blackout! Only Police has a Torch!';
     dom.roleBanner.classList.remove('hidden');
     if (bannerHandle) clearTimeout(bannerHandle);
     bannerHandle = setTimeout(() => dom.roleBanner.classList.add('hidden'), 3600);
@@ -4267,8 +4292,8 @@
     sfx.playLightsOn();
     showEventToast(
       isForest
-        ? (isFirst ? '☀️ DAYTIME! Sun is setting in 10s — Hide in the forest!' : `☀️ ROUND ${game.round} DAYLIGHT! 10s before sunset!`)
-        : (isFirst ? '💡 LIGHTS ON! 10 seconds to hide before blackout!' : `💡 ROUND ${game.round} LIGHTS ON! 10s to relocate!`),
+        ? (isFirst ? '☀️ DAYTIME! Sun is setting in 30s — Hide in the forest!' : `☀️ ROUND ${game.round} DAYLIGHT! 30s before sunset!`)
+        : (isFirst ? '💡 LIGHTS ON! 30 seconds to hide before blackout!' : `💡 ROUND ${game.round} LIGHTS ON! 30s to relocate!`),
       2800
     );
     assignAIHidingSpots(isFirst);
@@ -4836,7 +4861,10 @@
       b.addEventListener('click', () => closeAllDrawers());
     });
     document.querySelectorAll('[data-close-modal]').forEach((b) => {
-      b.addEventListener('click', () => document.getElementById(b.dataset.closeModal).classList.add('hidden'));
+      b.addEventListener('click', () => {
+        if (b.dataset.closeModal === 'modal-rewards') commitProfileName(true);
+        document.getElementById(b.dataset.closeModal).classList.add('hidden');
+      });
     });
 
     // Wardrobe & Shop Tabs
@@ -4881,10 +4909,15 @@
     });
 
     // Profile Name & Daily Reward
-    dom.profileNameInput.addEventListener('input', () => {
-      profile.name = dom.profileNameInput.value.trim() || 'Player';
-      saveProfile();
-      syncHomeUI();
+    dom.profileNameInput.addEventListener('input', () => commitProfileName(false));
+    dom.profileNameInput.addEventListener('change', () => commitProfileName(true));
+    dom.profileNameInput.addEventListener('blur', () => commitProfileName(true));
+    dom.profileNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitProfileName(true);
+        dom.profileNameInput.blur();
+      }
     });
 
     dom.btnClaimDaily.addEventListener('click', () => {
@@ -5215,16 +5248,34 @@
       dom.chatInput.value = '';
     });
 
-    dom.btnTorch.addEventListener('click', (e) => {
-      e.stopPropagation();
+    // Multi-touch safe action buttons: fires immediately on touchstart even while dragging the joystick!
+    let lastTouchActionAt = 0;
+    function bindHudAction(btn, handler) {
+      if (!btn) return;
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        lastTouchActionAt = performance.now();
+        btn.classList.add('pressed');
+        handler();
+      }, { passive: false });
+      const clearPressed = () => btn.classList.remove('pressed');
+      btn.addEventListener('touchend', clearPressed, { passive: true });
+      btn.addEventListener('touchcancel', clearPressed, { passive: true });
+      btn.addEventListener('mousedown', (e) => {
+        if (performance.now() - lastTouchActionAt < 500) return;
+        e.stopPropagation();
+        handler();
+      });
+    }
+
+    bindHudAction(dom.btnTorch, () => {
       if (game.human && !game.human.caught && game.human.hasTorch) game.human.setTorch(!game.human.torchOn);
     });
-    dom.btnJump.addEventListener('click', (e) => {
-      e.stopPropagation();
+    bindHudAction(dom.btnJump, () => {
       if (game.human && !game.human.caught) game.human.jump();
     });
-    dom.btnSpecial.addEventListener('click', (e) => {
-      e.stopPropagation();
+    bindHudAction(dom.btnSpecial, () => {
       handleSpecialAction();
     });
     dom.btnIngameSettings.addEventListener('click', (e) => {
