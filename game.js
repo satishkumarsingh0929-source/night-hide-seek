@@ -2438,6 +2438,7 @@
       this.torchOn = isPolice;
 
       this.walkPhase = Math.random() * Math.PI * 2;
+      this.animSeed = Math.random() * Math.PI * 2;
       this.lastStepSign = 1;
       this.squash = 1.0;
       this.crouchBlend = 0.0; // Smooth 0..1 transition into proper knee-bent stealth crouch!
@@ -5267,8 +5268,8 @@
       if (canStandUp(bot)) bot.crouching = false;
       const fx = bot.pos.x - police.pos.x, fz = bot.pos.z - police.pos.z;
       const len = Math.hypot(fx, fz) || 1;
-      moveX = fx / len + Math.sin(bot.id * 3 + game.elapsedMatch * 2) * 0.45;
-      moveZ = fz / len + Math.cos(bot.id * 3 + game.elapsedMatch * 2) * 0.45;
+      moveX = fx / len + Math.sin(bot.animSeed * 3 + game.elapsedMatch * 2) * 0.45;
+      moveZ = fz / len + Math.cos(bot.animSeed * 3 + game.elapsedMatch * 2) * 0.45;
       if (bot.onGround && Math.random() < dt * 0.85) bot.jump();
     } else if (bot.aiHidingSpot) {
       const dx = bot.aiHidingSpot.x - bot.pos.x;
@@ -5782,7 +5783,7 @@
         p.rig.headGroup.rotation.z = -sw * (p.crouching ? 0.05 : 0.09);
       } else {
         // Standing idle breathing OR Sneaky Crouched Idle Pose!
-        const idleBreath = Math.sin(tSec * 2.8 + p.id);
+        const idleBreath = Math.sin(tSec * 2.8 + p.animSeed);
         const legBase = -0.52 * cb;
         const armBase = -0.62 * cb;
 
