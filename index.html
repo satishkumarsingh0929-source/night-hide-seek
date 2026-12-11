@@ -560,12 +560,12 @@
           <button id="btn-close-chat" type="button" class="chat-close-btn" aria-label="Close chat">✕</button>
         </div>
         <div class="chat-rule-note" id="chat-rule-note">Hiders only — Police cannot see or hear</div>
-        <div id="chat-feed" class="chat-history-feed"></div>
-        <div class="quick-chat-row" id="quick-chat-row"></div>
         <form id="chat-form" class="chat-form">
-          <input id="chat-input" type="text" maxlength="80" placeholder="Type message..." autocomplete="off" />
-          <button type="submit" class="chat-send-btn">Send</button>
+          <input id="chat-input" type="text" maxlength="80" placeholder="Type message..." autocomplete="off" enterkeyhint="send" />
+          <button id="btn-chat-send" type="submit" class="chat-send-btn">Send</button>
         </form>
+        <div class="quick-chat-row" id="quick-chat-row"></div>
+        <div id="chat-feed" class="chat-history-feed"></div>
       </div>
     </div>
 

@@ -2512,6 +2512,11 @@ input[type="password"] {
   font-size: 0.9rem;
 }
 
+.app-viewport.auto-landscape .chat-popup-box {
+  max-height: 44%;
+  overflow-y: auto;
+}
+
 .app-viewport.auto-landscape .side-drawer {
   width: min(360px, 52%);
   top: 8px;

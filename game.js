@@ -589,6 +589,7 @@
     quickChatRow: document.getElementById('quick-chat-row'),
     chatForm: document.getElementById('chat-form'),
     chatInput: document.getElementById('chat-input'),
+    btnChatSend: document.getElementById('btn-chat-send'),
 
     // Role Banner
     roleBanner: document.getElementById('role-banner'),
@@ -3384,6 +3385,13 @@
   }
 
   async function toggleMic() {
+    const ctx = sfx.init();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (net) {
+      net.setAudioContext(ctx);
+      net.unlockRemoteAudio();
+    }
+
     if (voice.micOn) {
       stopMicrophone();
       sfx.playClick();
@@ -3391,36 +3399,51 @@
       return;
     }
 
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      sfx.playClick();
+      showEventToast('⚠️ Mic requires HTTPS & browser support', 2400);
+      return;
+    }
+
     voice.micOn = true;
     syncVoiceButtonsUI();
     sfx.playClick();
-    const chLabel = getHumanChatChannel() === 'hiders' ? 'Hiders Only (Police cannot hear)' : 'Police & Found Group';
-    showEventToast(`🎤 Mic ON — Talking to ${chLabel}`, 2200);
 
-    // Request real browser microphone for live voice-level detection
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        if (!voice.micOn || app.mode !== 'playing') {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        voice.stream = stream;
-        if (net) net.setLocalVoiceStream(stream);
-        const ctx = sfx.init();
-        if (ctx) {
-          const src = ctx.createMediaStreamSource(stream);
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 256;
-          src.connect(analyser);
-          voice.analyser = analyser;
-          voice.freqData = new Uint8Array(analyser.frequencyBinCount);
-        }
-      } catch {
-        // Graceful fallback if mic permission denied or unavailable
-        voice.stream = null;
-        voice.analyser = null;
+    // Request real browser microphone with echo cancellation & noise suppression for mobile clarity!
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      if (!voice.micOn || app.mode !== 'playing') {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
       }
+      voice.stream = stream;
+      const activeCtx = sfx.init();
+      if (activeCtx && activeCtx.state === 'suspended') activeCtx.resume().catch(() => {});
+      if (net) net.setLocalVoiceStream(stream, activeCtx);
+
+      if (activeCtx) {
+        const src = activeCtx.createMediaStreamSource(stream);
+        const analyser = activeCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        voice.analyser = analyser;
+        voice.freqData = new Uint8Array(analyser.frequencyBinCount);
+      }
+      const chLabel = getHumanChatChannel() === 'hiders' ? 'Hiders Only (Police cannot hear)' : 'Police & Found Group';
+      showEventToast(`🎤 Mic LIVE — Talking to ${chLabel}`, 2200);
+    } catch {
+      voice.micOn = false;
+      voice.stream = null;
+      voice.analyser = null;
+      voice.freqData = null;
+      syncVoiceButtonsUI();
+      showEventToast('⚠️ Allow Microphone permission in browser settings to talk!', 2800);
     }
   }
 
@@ -3440,9 +3463,15 @@
   }
 
   function toggleSpeaker() {
+    const ctx = sfx.init();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
     voice.speakerOn = !voice.speakerOn;
     sfx.playClick();
     syncVoiceButtonsUI();
+    if (net) {
+      net.setAudioContext(ctx);
+      if (voice.speakerOn) net.unlockRemoteAudio();
+    }
     showEventToast(voice.speakerOn ? '🔊 Voice Speaker ON' : '🔇 Voice Speaker MUTED', 1500);
   }
 
@@ -3507,20 +3536,22 @@
       dom.voiceSpeakingPill.classList.add('hidden');
     }
 
-    // 3) Simulated Teammate Voice Activity in YOUR Channel ONLY when Speaker is ON
-    voice.aiVoiceTimer -= dt;
-    if (voice.aiVoiceTimer <= 0) {
-      voice.aiVoiceTimer = 9 + Math.random() * 9;
-      if (voice.speakerOn) {
-        const pool =
-          ch === 'hiders'
-            ? game.players.filter((p) => !p.isHuman && !p.isPolice && !p.caught)
-            : game.players.filter((p) => !p.isHuman && (p.isPolice || p.caught));
-        if (pool.length > 0) {
-          const speaker = pool[Math.floor(Math.random() * pool.length)];
-          const tag = speaker.isPolice ? `👮 ${speaker.name}` : speaker.caught ? `👻 ${speaker.name}` : speaker.name;
-          showVoiceSpeakingIndicator(tag, ch, 2.2);
-          sfx.playRadioSquelch(ch === 'police_found');
+    // 3) Simulated Teammate Voice Activity in Solo/Offline mode only (never clutter real online voice!)
+    if (!isOnlineRoom()) {
+      voice.aiVoiceTimer -= dt;
+      if (voice.aiVoiceTimer <= 0) {
+        voice.aiVoiceTimer = 9 + Math.random() * 9;
+        if (voice.speakerOn) {
+          const pool =
+            ch === 'hiders'
+              ? game.players.filter((p) => !p.isHuman && !p.isPolice && !p.caught)
+              : game.players.filter((p) => !p.isHuman && (p.isPolice || p.caught));
+          if (pool.length > 0) {
+            const speaker = pool[Math.floor(Math.random() * pool.length)];
+            const tag = speaker.isPolice ? `👮 ${speaker.name}` : speaker.caught ? `👻 ${speaker.name}` : speaker.name;
+            showVoiceSpeakingIndicator(tag, ch, 2.2);
+            sfx.playRadioSquelch(ch === 'police_found');
+          }
         }
       }
     }
@@ -3573,11 +3604,21 @@
     renderChatHistory();
   }
 
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   // Show floating message popup for EXACTLY 5 seconds when minimized!
   function showEphemeralMessage(channel, senderName, text, isSystem) {
     const bubble = document.createElement('div');
     bubble.className = `chat-msg ${channel === 'police_found' ? 'police-chan' : ''} ${isSystem ? 'sys' : ''}`;
-    bubble.innerHTML = isSystem ? text : `<strong>${senderName}:</strong>${text}`;
+    const safeText = escapeHtml(text);
+    const safeSender = escapeHtml(senderName);
+    bubble.innerHTML = isSystem ? safeText : `<strong>${safeSender}:</strong>${safeText}`;
     dom.chatEphemeralFeed.appendChild(bubble);
 
     // Keep at most 3 simultaneous floating popups so HUD stays ultra clean
@@ -3625,25 +3666,29 @@
       .slice(-14)
       .map((m) => {
         const cls = `chat-msg ${ch === 'police_found' ? 'police-chan' : ''} ${m.isSystem ? 'sys' : ''}`;
+        const safeText = escapeHtml(m.text);
+        const safeSender = escapeHtml(m.sender);
         return m.isSystem
-          ? `<div class="${cls}">${m.text}</div>`
-          : `<div class="${cls}"><strong>${m.sender}:</strong>${m.text}</div>`;
+          ? `<div class="${cls}">${safeText}</div>`
+          : `<div class="${cls}"><strong>${safeSender}:</strong>${safeText}</div>`;
       })
       .join('');
     dom.chatFeed.scrollTop = dom.chatFeed.scrollHeight;
   }
 
   function sendHumanChat(rawText) {
-    const text = rawText.trim();
+    const text = String(rawText || '').trim().slice(0, 80);
     if (!text || !game.human) return;
+    dom.chatInput.value = '';
     toggleChatComposer(false);
+    const ch = getHumanChatChannel();
+    const tag = game.human.isPolice ? `👮 ${game.human.name}` : game.human.caught ? `👻 ${game.human.name}` : game.human.name;
     if (isOnlineRoom()) {
-      // Server enforces strict channel isolation & echoes only to same-channel players!
+      // Show instantaneously locally & let server relay strictly to same-channel teammates!
+      postChatMessage(ch, tag, text, false, true);
       net.send({ type: 'chat', text });
       return;
     }
-    const ch = getHumanChatChannel();
-    const tag = game.human.isPolice ? `👮 ${game.human.name}` : game.human.caught ? `👻 ${game.human.name}` : game.human.name;
     postChatMessage(ch, tag, text, false);
   }
 
@@ -3658,7 +3703,8 @@
       if (autoRotatedLandscape) {
         openLandscapeKeyboard(dom.chatInput, 'TEAM CHAT');
       } else {
-        setTimeout(() => dom.chatInput.focus(), 20);
+        // Focus synchronously inside user gesture so iOS Safari & Android Chrome open the keyboard!
+        try { dom.chatInput.focus(); } catch {}
       }
     } else {
       dom.chatInput.blur();
@@ -4059,7 +4105,11 @@
   }
 
   function startOnlineMatch(msg) {
-    sfx.init();
+    const ctx = sfx.init();
+    if (net) {
+      net.setAudioContext(ctx);
+      net.unlockRemoteAudio();
+    }
     clearPlayers();
 
     app.mode = 'playing';
@@ -4766,9 +4816,13 @@
     }
   }, { passive: false });
 
-  // iOS Safari: unlock Web Audio on first touch, attempt landscape lock, & block accidental pinch-zoom!
+  // iOS Safari: unlock Web Audio on first touch, attempt landscape lock, & unlock remote voice audio!
   const unlockOnce = () => {
     sfx.unlockIOS();
+    if (net) {
+      net.setAudioContext(sfx.init());
+      net.unlockRemoteAudio();
+    }
     tryLockLandscape();
     window.removeEventListener('touchstart', unlockOnce);
     window.removeEventListener('pointerdown', unlockOnce);
@@ -5225,27 +5279,49 @@
       }
     });
 
-    // In-Game Role-Isolated Comms Controls (Minimized Chat Popup + Mic + Speaker)
-    dom.btnToggleChat.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleChatComposer();
-    });
-    dom.btnCloseChat.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleChatComposer(false);
-    });
-    dom.btnMicToggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleMic();
-    });
-    dom.btnSpeakerToggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleSpeaker();
+    // In-Game Role-Isolated Comms Controls (Multi-touch friendly on Mobile + Desktop!)
+    let lastCommsTouchAt = 0;
+    function bindCommsTap(btn, handler) {
+      if (!btn) return;
+      btn.addEventListener('touchstart', (e) => {
+        e.stopPropagation();
+      }, { passive: true });
+      btn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        lastCommsTouchAt = performance.now();
+        handler();
+      }, { passive: false });
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (performance.now() - lastCommsTouchAt < 450) return;
+        handler();
+      });
+    }
+
+    bindCommsTap(dom.btnToggleChat, () => toggleChatComposer());
+    bindCommsTap(dom.btnCloseChat, () => toggleChatComposer(false));
+    bindCommsTap(dom.btnMicToggle, () => toggleMic());
+    bindCommsTap(dom.btnSpeakerToggle, () => toggleSpeaker());
+
+    // Mobile-safe Chat Send: pointerdown with preventDefault prevents keyboard blur from swallowing the tap!
+    if (dom.btnChatSend) {
+      dom.btnChatSend.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        sendHumanChat(dom.chatInput.value);
+      });
+    }
+    dom.chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        sendHumanChat(dom.chatInput.value);
+      }
     });
     dom.chatForm.addEventListener('submit', (e) => {
       e.preventDefault();
       sendHumanChat(dom.chatInput.value);
-      dom.chatInput.value = '';
     });
 
     // Multi-touch safe action buttons: fires immediately on touchstart even while dragging the joystick!

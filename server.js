@@ -541,9 +541,10 @@ wss.on('connection', (ws) => {
         if (!text) return;
         const senderChan = getChannelForPlayer(client);
         const tag = client.isPolice ? `👮 ${client.name}` : client.caught ? `👻 ${client.name}` : client.name;
-        const out = JSON.stringify({ type: 'chat', channel: senderChan, sender: tag, text });
+        const out = JSON.stringify({ type: 'chat', from: client.id, channel: senderChan, sender: tag, text });
 
         for (const pid of room.playerIds) {
+          if (pid === client.id) continue; // Sender displays immediately with zero latency!
           const peer = clients.get(pid);
           if (!peer || peer.ws.readyState !== 1) continue;
           if (getChannelForPlayer(peer) === senderChan) {
@@ -567,6 +568,34 @@ wss.on('connection', (ws) => {
           fromName: client.name,
           signal: msg.signal,
         });
+        break;
+      }
+
+      /* STRICT SERVER-ENFORCED LIVE VOICE AUDIO RELAY FALLBACK!
+         Guarantees real-time voice works on 4G/5G/CGNAT mobile phones even when P2P UDP is blocked!
+         Strictly isolates Safe Hiders from Police & Found players on the server! */
+      case 'voice_chunk': {
+        const room = rooms.get(client.roomCode);
+        if (!room || room.state !== 'playing') return;
+        if (typeof msg.pcm !== 'string' || msg.pcm.length === 0 || msg.pcm.length > 16384) return;
+        const sr = Math.max(8000, Math.min(24000, Number(msg.sr) || 10000));
+        const senderChan = getChannelForPlayer(client);
+        const tag = client.isPolice ? `👮 ${client.name}` : client.caught ? `👻 ${client.name}` : client.name;
+        const out = JSON.stringify({
+          type: 'voice_chunk',
+          from: client.id,
+          sender: tag,
+          channel: senderChan,
+          sr,
+          pcm: msg.pcm,
+        });
+        for (const pid of room.playerIds) {
+          if (pid === client.id) continue;
+          const peer = clients.get(pid);
+          if (peer && peer.ws.readyState === 1 && getChannelForPlayer(peer) === senderChan) {
+            peer.ws.send(out);
+          }
+        }
         break;
       }
 
