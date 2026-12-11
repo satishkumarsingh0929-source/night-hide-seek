@@ -1,0 +1,15 @@
+{
+  "name": "night-stumble-multiplayer",
+  "version": "1.0.0",
+  "description": "Night Stumble Hide & Seek — Real-time 3D Online Multiplayer Server (WebSocket + WebRTC Voice)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

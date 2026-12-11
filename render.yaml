@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: night-stumble-server
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health

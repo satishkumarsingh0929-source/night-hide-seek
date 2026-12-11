@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Night Stumble" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#060814" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Night Stumble — Hide &amp; Seek</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Auto-Landscape Root Stage (Native Landscape or Auto-Rotated 90deg on Mobile Portrait) -->
+  <div id="app-viewport" class="app-viewport">
+  <!-- Fullscreen 3D WebGL World (Renders BOTH Standing Lobby Podium & Night Mansion Match!) -->
+  <div id="game-container"></div>
+
+  <!-- Vignette / Power Flicker / Danger FX -->
+  <div id="screen-fx" class="screen-fx"></div>
+
+  <!-- =========================================================
+       1. CHARACTER STANDING HOME LOBBY (Stumble Guys Style)
+       ========================================================= -->
+  <div id="home-screen" class="home-screen">
+    <!-- Top Header Strip -->
+    <header class="home-top">
+      <div class="profile-pill" id="btn-edit-profile" title="Edit Nickname">
+        <div class="profile-avatar" id="profile-avatar"></div>
+        <div class="profile-meta">
+          <div class="profile-name-row">
+            <span id="home-player-name">Player</span>
+            <span class="edit-ico">✎</span>
+          </div>
+          <div class="profile-sub">
+            <span class="lvl-badge" id="home-level">LV 1</span>
+            <span id="home-wins-txt">0 Wins</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-brand-center">
+        <div class="brand-title">NIGHT STUMBLE</div>
+        <div class="brand-tag">HIDE &amp; SEEK • BLACKOUT EDITION</div>
+      </div>
+
+      <div class="home-top-right">
+        <div class="net-status-pill" id="net-status-pill" title="Online Multiplayer Server Status">
+          <span class="net-dot" id="net-dot"></span>
+          <span id="net-status-txt">SOLO / BOTS</span>
+        </div>
+        <div class="currency-pill coins">
+          <span class="cur-ico">🪙</span>
+          <span id="home-coins">500</span>
+        </div>
+        <div class="currency-pill gems">
+          <span class="cur-ico">💎</span>
+          <span id="home-gems">25</span>
+        </div>
+        <button id="btn-fullscreen" class="circle-icon-btn" title="Fullscreen Landscape" aria-label="Toggle Fullscreen">⛶</button>
+        <button id="btn-open-settings" class="circle-icon-btn" title="Settings" aria-label="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Left Vertical Navigation Dock -->
+    <nav class="home-dock-left" aria-label="Lobby menu">
+      <button id="btn-open-customize" class="dock-btn dock-purple" type="button">
+        <span class="dock-ico">👕</span>
+        <span class="dock-lbl">CUSTOMIZE</span>
+      </button>
+      <button id="btn-open-shop" class="dock-btn dock-amber" type="button">
+        <span class="dock-ico">🛒</span>
+        <span class="dock-lbl">SHOP</span>
+        <span class="dock-badge" id="shop-badge">NEW</span>
+      </button>
+      <button id="btn-open-rewards" class="dock-btn dock-emerald" type="button">
+        <span class="dock-ico">🎁</span>
+        <span class="dock-lbl">REWARDS</span>
+        <span class="dock-badge" id="reward-badge">FREE</span>
+      </button>
+      <button id="btn-open-controls-quick" class="dock-btn dock-sky" type="button">
+        <span class="dock-ico">🎮</span>
+        <span class="dock-lbl">HUD / AIM</span>
+      </button>
+    </nav>
+
+    <!-- Center Invisible Spin Zone for 3D Standing Character -->
+    <div id="lobby-spin-zone" class="lobby-spin-zone">
+      <div class="spin-caption" id="spin-caption">↔ Drag to rotate character</div>
+    </div>
+
+    <!-- Bottom Right: Map Selector + PLAY & JOIN Action Buttons -->
+    <div class="home-play-zone">
+      <div class="home-map-picker" id="home-map-picker" role="group" aria-label="Select Map">
+        <button type="button" class="map-pill active" data-map="mansion">🏛️ Mansion (50×50)</button>
+        <button type="button" class="map-pill" data-map="forest">🌲 Dark Forest (60×60)</button>
+      </div>
+      <div class="play-btn-row">
+        <button id="btn-home-join" class="btn-party" type="button">
+          <span class="btn-ico">👥</span>
+          <span class="btn-txt">
+            <strong>JOIN / PARTY</strong>
+            <small>Create or Code</small>
+          </span>
+        </button>
+        <button id="btn-home-play" class="btn-play" type="button">
+          <span class="btn-txt">
+            <strong>PLAY</strong>
+            <small>Random Match</small>
+          </span>
+          <span class="btn-play-tri">▶</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       2. CUSTOMIZE DRAWER (Live on top of Standing 3D Character!)
+       ========================================================= -->
+  <div id="drawer-customize" class="side-drawer hidden" role="dialog" aria-label="Customize Character">
+    <div class="drawer-head">
+      <div>
+        <h2>👕 WARDROBE</h2>
+        <p>Equip your unlocked Stumble looks</p>
+      </div>
+      <button class="close-x" data-close-drawer="drawer-customize">✕</button>
+    </div>
+
+    <div class="drawer-tabs" id="wardrobe-cats">
+      <button class="dtab active" data-cat="skins">Skin</button>
+      <button class="dtab" data-cat="outfits">Outfit</button>
+      <button class="dtab" data-cat="hats">Hat</button>
+      <button class="dtab" data-cat="faces">Face</button>
+      <button class="dtab" data-cat="backs">Back</button>
+    </div>
+
+    <div id="wardrobe-grid" class="item-grid"></div>
+
+    <div class="drawer-foot">
+      <button id="btn-random-owned" class="sec-btn">🎲 Randomize Equipped</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       3. ITEM SHOP DRAWER (Purchase Costumes & Items!)
+       ========================================================= -->
+  <div id="drawer-shop" class="side-drawer hidden" role="dialog" aria-label="Item Shop">
+    <div class="drawer-head">
+      <div>
+        <h2>🛒 ITEM SHOP</h2>
+        <p>Unlock rare skins, hats, wings &amp; gear</p>
+      </div>
+      <button class="close-x" data-close-drawer="drawer-shop">✕</button>
+    </div>
+
+    <div class="shop-balance-strip">
+      <span>Balance: <strong>🪙 <span id="shop-coins">500</span></strong> • <strong>💎 <span id="shop-gems">25</span></strong></span>
+      <button id="btn-shop-gift" class="gift-pill-btn">🎁 +250 Free Coins</button>
+    </div>
+
+    <div class="drawer-tabs" id="shop-cats">
+      <button class="dtab active" data-cat="all">All</button>
+      <button class="dtab" data-cat="skins">Skins</button>
+      <button class="dtab" data-cat="outfits">Outfits</button>
+      <button class="dtab" data-cat="hats">Hats</button>
+      <button class="dtab" data-cat="faces">Face</button>
+      <button class="dtab" data-cat="backs">Back</button>
+    </div>
+
+    <div id="shop-grid" class="item-grid"></div>
+  </div>
+
+  <!-- =========================================================
+       4. JOIN / CREATE ROOM MODAL (Friends Code & Password!)
+       ========================================================= -->
+  <div id="modal-party" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card party-card">
+      <div class="modal-head">
+        <div>
+          <span class="pill-tag">PLAY WITH FRIENDS</span>
+          <h2>👥 PRIVATE ROOMS</h2>
+        </div>
+        <button class="close-x" data-close-modal="modal-party">✕</button>
+      </div>
+
+      <div class="segmented-tabs" id="party-tabs">
+        <button class="seg-tab active" data-ptab="create">✨ Create Room</button>
+        <button class="seg-tab" data-ptab="join">🔑 Join with Code</button>
+      </div>
+
+      <!-- CREATE ROOM PANEL -->
+      <div id="panel-create-room" class="modal-body">
+        <div class="code-display-box">
+          <div>
+            <small>YOUR ROOM CODE</small>
+            <div class="room-code-big" id="create-room-code">NS-4821</div>
+          </div>
+          <div class="code-actions">
+            <button type="button" id="btn-regen-code" class="mini-pill-btn">🔄 New</button>
+            <button type="button" id="btn-copy-code" class="mini-pill-btn">📋 Copy</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label for="create-room-pass">Room Password <span class="opt-lbl">(required to join)</span></label>
+          <input id="create-room-pass" type="text" maxlength="16" value="night123" placeholder="Set a password..." />
+        </div>
+
+        <div class="form-row">
+          <label>Environment / Map</label>
+          <div class="preset-row" id="create-map-row">
+            <button type="button" class="mini-pill-btn active" data-create-map="mansion">🏛️ Night Mansion (50×50)</button>
+            <button type="button" class="mini-pill-btn" data-create-map="forest">🌲 Dark Forest (60×60)</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Max Players: <strong id="create-max-val">10</strong></label>
+          <input id="create-max-players" type="range" min="4" max="10" value="10" />
+        </div>
+
+        <div class="form-row toggle-row">
+          <span>Fill empty friend slots with AI bots</span>
+          <label class="switch">
+            <input id="create-fill-bots" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <button id="btn-create-room-go" class="btn-play full-w" type="button">
+          <span>CREATE &amp; ENTER ROOM</span><span>▶</span>
+        </button>
+      </div>
+
+      <!-- JOIN ROOM PANEL -->
+      <div id="panel-join-room" class="modal-body hidden">
+        <div class="form-row">
+          <label for="join-room-code">Room Code</label>
+          <input id="join-room-code" type="text" maxlength="10" placeholder="e.g. NS-4821" style="text-transform:uppercase;" />
+        </div>
+
+        <div class="form-row">
+          <label for="join-room-pass">Room Password</label>
+          <input id="join-room-pass" type="password" maxlength="16" placeholder="Enter room password" />
+        </div>
+
+        <div id="join-error" class="form-error hidden"></div>
+
+        <div class="active-rooms-hint" id="active-rooms-hint">
+          <small>💡 Tip: Create a room in another tab or test with demo room <strong>NS-2026</strong> / pass <strong>1234</strong></small>
+        </div>
+
+        <button id="btn-join-room-go" class="btn-play full-w" type="button">
+          <span>JOIN PRIVATE ROOM</span><span>▶</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       5. SETTINGS MODAL (Sensitivity, Joystick, Button Places, Graphics)
+       ========================================================= -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card settings-card">
+      <div class="modal-head">
+        <div>
+          <span class="pill-tag">PREFERENCES &amp; CONTROLS</span>
+          <h2>⚙️ SETTINGS</h2>
+        </div>
+        <button class="close-x" data-close-modal="modal-settings">✕</button>
+      </div>
+
+      <div class="modal-body settings-scroll">
+        <div class="setting-section">
+          <h3>🎯 Camera &amp; Aim</h3>
+          <div class="form-row">
+            <label>Camera Sensitivity: <strong id="set-sens-val">1.0×</strong></label>
+            <input id="set-sens" type="range" min="0.3" max="2.5" step="0.1" value="1.0" />
+          </div>
+          <div class="form-row toggle-row">
+            <span>Invert Vertical Look (Y-Axis)</span>
+            <label class="switch">
+              <input id="set-invert-y" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="setting-section">
+          <h3>📱 Mobile Controls &amp; Button Places</h3>
+          <div class="form-row">
+            <label>Joystick Size: <strong id="set-joy-val">100%</strong></label>
+            <input id="set-joy-size" type="range" min="75" max="145" step="5" value="100" />
+          </div>
+          <div class="form-row">
+            <label>Action Button Scale: <strong id="set-btn-val">100%</strong></label>
+            <input id="set-btn-scale" type="range" min="80" max="135" step="5" value="100" />
+          </div>
+          <div class="form-row">
+            <label>Layout Preset</label>
+            <div class="preset-row">
+              <button type="button" class="mini-pill-btn" data-hud-preset="right">Right-Handed</button>
+              <button type="button" class="mini-pill-btn" data-hud-preset="left">Left-Handed</button>
+              <button type="button" class="mini-pill-btn" data-hud-preset="compact">Compact</button>
+            </div>
+          </div>
+          <button type="button" id="btn-open-hud-editor" class="btn-party full-w" style="padding:11px 14px;">
+            <span>✋ Drag &amp; Customize Button Places</span>
+          </button>
+        </div>
+
+        <div class="setting-section">
+          <h3>🌐 Online Multiplayer Server</h3>
+          <div class="form-row">
+            <label for="set-server-url">Server URL <span class="opt-lbl">(blank = auto-detect host)</span></label>
+            <div class="server-url-row">
+              <input id="set-server-url" type="text" placeholder="wss://your-server.onrender.com" />
+              <button type="button" id="btn-reconnect-server" class="mini-pill-btn primary">Connect</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-section">
+          <h3>✨ Graphics &amp; Audio <span id="device-tier-badge" class="tier-badge">AUTO</span></h3>
+          <div class="form-row">
+            <label>Graphics Quality</label>
+            <div class="preset-row" id="gfx-quality-row">
+              <button type="button" class="mini-pill-btn" data-gfx="low">Low</button>
+              <button type="button" class="mini-pill-btn" data-gfx="medium">Medium</button>
+              <button type="button" class="mini-pill-btn active" data-gfx="high">High (Ultra)</button>
+            </div>
+          </div>
+          <div class="form-row toggle-row">
+            <span>Sound Effects</span>
+            <label class="switch">
+              <input id="set-sound" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button id="btn-reset-settings" class="sec-btn">Reset Defaults</button>
+        <button id="btn-save-settings" class="btn-play" style="padding:11px 22px;">DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       6. INTERACTIVE HUD BUTTON PLACEMENT EDITOR
+       ========================================================= -->
+  <div id="hud-editor" class="hud-editor hidden">
+    <div class="hud-editor-top">
+      <div>
+        <strong>✋ CUSTOMIZE BUTTON PLACES</strong>
+        <small>Drag Joystick &amp; Action Buttons anywhere on screen</small>
+      </div>
+      <div class="hud-editor-actions">
+        <button id="btn-hud-reset" class="mini-pill-btn">Reset</button>
+        <button id="btn-hud-save" class="mini-pill-btn primary">✓ Save Layout</button>
+      </div>
+    </div>
+
+    <div class="drag-proxy proxy-joy" data-hud-item="joystick">
+      <div class="joystick-base"><div class="joystick-knob"></div></div>
+      <span class="proxy-tag">JOYSTICK</span>
+    </div>
+    <div class="drag-proxy proxy-btn" data-hud-item="torch">
+      <div class="act-btn act-torch on"><span class="act-ico">🔦</span><span class="act-lbl">TORCH</span></div>
+    </div>
+    <div class="drag-proxy proxy-btn" data-hud-item="special">
+      <div class="act-btn act-special"><span class="act-ico">🫣</span><span class="act-lbl">HIDE / CATCH</span></div>
+    </div>
+    <div class="drag-proxy proxy-btn" data-hud-item="jump">
+      <div class="act-btn act-jump"><span class="act-ico">⬆️</span><span class="act-lbl">JUMP</span></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       7. PROFILE & REWARDS MODAL
+       ========================================================= -->
+  <div id="modal-rewards" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <div>
+          <span class="pill-tag">CAREER &amp; DAILY BONUS</span>
+          <h2>🏆 PROFILE &amp; REWARDS</h2>
+        </div>
+        <button class="close-x" data-close-modal="modal-rewards">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="profile-name-input">Player Nickname</label>
+          <input id="profile-name-input" type="text" maxlength="14" value="Player" />
+        </div>
+        <div class="stats-grid" id="career-stats-grid"></div>
+        <div class="daily-box">
+          <div>
+            <strong>🎁 Daily Supply Drop</strong>
+            <small id="daily-status-txt">Claim +200 Coins &amp; +10 Gems!</small>
+          </div>
+          <button id="btn-claim-daily" class="btn-play" style="padding:10px 16px;font-size:0.9rem;">CLAIM</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       8. PRE-MATCH ROOM STAGING LOBBY (Manual / Host Start Authority)
+       ========================================================= -->
+  <div id="staging-screen" class="modal-backdrop hidden">
+    <div class="modal-card staging-card">
+      <div class="staging-head">
+        <div>
+          <div class="staging-badges">
+            <span class="pill-tag" id="staging-room-badge">PUBLIC MATCH</span>
+            <span class="host-badge" id="staging-host-badge">👑 HOST</span>
+          </div>
+          <h2 id="staging-title">ROOM #NS-409</h2>
+          <p class="staging-sub" id="staging-pass-info"></p>
+        </div>
+        <div class="lobby-countdown-box" id="lobby-countdown-box">
+          <small id="lobby-timer-label">SETTLING IN</small>
+          <div class="lobby-timer-val" id="lobby-timer-val">15s</div>
+        </div>
+      </div>
+
+      <!-- Staging Match Settings (Editable by Host / Player before manual start!) -->
+      <div class="staging-settings-bar" id="staging-settings-bar">
+        <div class="st-ctrl">
+          <label>Players: <strong id="st-max-val">10</strong></label>
+          <input id="st-max-players" type="range" min="4" max="10" value="10" />
+        </div>
+        <div class="st-ctrl">
+          <label>Rounds: <strong id="st-rounds-val">3</strong></label>
+          <input id="st-rounds" type="range" min="1" max="5" value="3" />
+        </div>
+        <div class="st-ctrl-btn">
+          <button type="button" id="btn-staging-settings" class="mini-pill-btn">⚙️ Controls</button>
+        </div>
+        <div class="st-map-row" id="staging-map-row">
+          <button type="button" class="mini-pill-btn active" data-st-map="mansion">🏛️ Night Mansion (50×50)</button>
+          <button type="button" class="mini-pill-btn" data-st-map="forest">🌲 Dark Forest (60×60)</button>
+        </div>
+      </div>
+
+      <div class="staging-role-bar">
+        <label>Select Your Role Preference:</label>
+        <div class="role-pills" id="role-pills">
+          <button type="button" class="role-pill active" data-role="random">🎲 Random</button>
+          <button type="button" class="role-pill" data-role="hider">🥷 Hider</button>
+          <button type="button" class="role-pill" data-role="police">👮 Police</button>
+        </div>
+        <div class="lottery-info" id="lottery-info">Fair Police lottery if 2+ players choose Police</div>
+      </div>
+
+      <div class="roster-panel">
+        <div class="roster-head">
+          <span>PLAYERS IN ROOM</span>
+          <span class="roster-badge" id="roster-count">1 / 10 Joining...</span>
+        </div>
+        <div id="roster-list" class="roster-list"></div>
+      </div>
+
+      <div class="staging-footer">
+        <button id="btn-leave-staging" class="sec-btn">← Leave Room</button>
+        <button id="btn-start-now" class="btn-play">
+          <span id="btn-start-label">START MATCH</span>
+          <span id="btn-start-ico">▶</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ROLE & LOTTERY REVEAL BANNER ================= -->
+  <div id="role-banner" class="role-banner hidden">
+    <div class="role-banner-card">
+      <div class="role-lottery-note" id="banner-lottery"></div>
+      <div class="role-icon" id="banner-icon">🥷</div>
+      <div class="role-label" id="banner-label">YOU ARE A HIDER!</div>
+      <p class="role-desc" id="banner-desc">10s Lights ON! Run &amp; hide before the 60s blackout!</p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       9. IN-GAME HUD
+       ========================================================= -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="role-chip" id="hud-role-chip">🥷 HIDER</div>
+        <div class="status-chip hidden" id="hud-hidden-chip">HIDDEN</div>
+      </div>
+
+      <div class="phase-pill" id="phase-pill">
+        <div class="phase-top">
+          <span class="phase-dot"></span>
+          <span class="phase-name" id="phase-name">💡 LIGHTS ON • HIDE</span>
+          <span class="round-tag" id="round-tag">R1/3</span>
+        </div>
+        <div class="phase-timer" id="phase-timer">00:10</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="alive-chip">
+          <span>👥</span>
+          <span id="alive-count">9 / 9</span>
+        </div>
+        <button id="btn-ingame-fs" class="mini-btn" aria-label="Toggle Fullscreen" title="Fullscreen">⛶</button>
+        <button id="btn-ingame-settings" class="mini-btn" aria-label="Settings">⚙️</button>
+        <button id="btn-exit" class="mini-btn" aria-label="Exit to Lobby">✕</button>
+      </div>
+    </div>
+
+    <div id="event-toast" class="event-toast hidden"></div>
+
+    <!-- Main-Flash Detection Lock Indicator (Shows when Inner Half-Radius Beam Hits!) -->
+    <div id="flash-lock-bar" class="flash-lock-bar hidden">
+      <span id="flash-lock-txt">🔦 MAIN FLASH LOCKED!</span>
+      <div class="flash-lock-track"><div id="flash-lock-fill" class="flash-lock-fill"></div></div>
+    </div>
+
+    <!-- Compact Role-Isolated Comms Bar: Minimized Chat + Mic + Speaker -->
+    <div id="chat-widget" class="comms-widget">
+      <div class="comms-bar">
+        <button id="btn-toggle-chat" class="comms-btn" type="button" title="Open Team Chat (T)" aria-label="Open team chat">
+          <span>💬</span>
+          <span id="chat-unread-dot" class="chat-unread-dot hidden"></span>
+        </button>
+
+        <button id="btn-mic-toggle" class="comms-btn mic-off" type="button" title="Toggle Microphone (M)" aria-label="Toggle microphone" aria-pressed="false">
+          <span id="mic-ico">🎤</span>
+          <span class="mic-slash" id="mic-slash"></span>
+        </button>
+
+        <button id="btn-speaker-toggle" class="comms-btn speaker-on" type="button" title="Toggle Team Voice Speaker" aria-label="Toggle voice speaker" aria-pressed="true">
+          <span id="speaker-ico">🔊</span>
+        </button>
+
+        <span id="chat-channel-pill" class="chat-channel-pill hiders">🥷 HIDERS</span>
+      </div>
+
+      <!-- Live Speaking Indicator (Shows who is talking in YOUR channel only!) -->
+      <div id="voice-speaking-pill" class="voice-speaking-pill hidden"></div>
+
+      <!-- 5-Second Auto-Fading Message Popups -->
+      <div id="chat-ephemeral-feed" class="chat-ephemeral-feed"></div>
+
+      <!-- Click-to-Open Chat Text Popup Box -->
+      <div id="chat-composer" class="chat-popup-box hidden">
+        <div class="chat-popup-head">
+          <span id="chat-popup-title">🥷 HIDERS CHAT</span>
+          <button id="btn-close-chat" type="button" class="chat-close-btn" aria-label="Close chat">✕</button>
+        </div>
+        <div class="chat-rule-note" id="chat-rule-note">Hiders only — Police cannot see or hear</div>
+        <div id="chat-feed" class="chat-history-feed"></div>
+        <div class="quick-chat-row" id="quick-chat-row"></div>
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" type="text" maxlength="80" placeholder="Type message..." autocomplete="off" />
+          <button type="submit" class="chat-send-btn">Send</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="mouse-lock-hint" class="mouse-lock-hint hidden">
+      🖱️ Click screen to rotate camera freely with mouse (<kbd>ESC</kbd> to unlock)
+    </div>
+
+    <div id="spectator-bar" class="spectator-bar hidden">
+      <span>👁️ FOUND — SPECTATING POLICE: <strong id="spectate-target">Police</strong></span>
+    </div>
+
+    <!-- Customizable Touch Controls Layer -->
+    <div class="controls-layer" id="controls-layer">
+      <div id="aim-zone" class="aim-zone" aria-label="Drag to rotate camera"></div>
+
+      <div id="joystick-zone" class="hud-draggable hud-joystick-wrap">
+        <div id="joystick-base" class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <!-- Individual positionable buttons (controlled by Settings & HUD Editor!) -->
+      <button id="btn-torch" class="hud-draggable act-btn act-torch on hidden" type="button">
+        <span class="act-ico">🔦</span>
+        <span class="act-lbl">TORCH</span>
+        <span class="act-state" id="torch-state-lbl">ON</span>
+      </button>
+
+      <button id="btn-special" class="hud-draggable act-btn act-special" type="button">
+        <span class="act-ico" id="special-ico">🫣</span>
+        <span class="act-lbl" id="special-lbl">HIDE</span>
+      </button>
+
+      <button id="btn-jump" class="hud-draggable act-btn act-jump" type="button">
+        <span class="act-ico">⬆️</span>
+        <span class="act-lbl">JUMP</span>
+      </button>
+    </div>
+
+    <div class="desktop-keys" id="desktop-keys">
+      <kbd>WASD</kbd> Move • <kbd>Mouse</kbd> Camera • <kbd>Space</kbd> Jump <span>• <kbd>Shift / E</kbd> <span id="desktop-special-key">Hide</span></span> • <kbd>T</kbd> Chat • <kbd>M</kbd> Mic <span id="desktop-torch-key" class="hidden">• <kbd>F</kbd> Torch</span>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       10. MATCH RESULTS OVERLAY (with Coin & Gem Rewards!)
+       ========================================================= -->
+  <div id="result-screen" class="modal-backdrop hidden">
+    <div class="modal-card result-card">
+      <div class="result-crown" id="result-icon">🏆</div>
+      <h2 id="result-title">HIDERS WIN!</h2>
+      <p id="result-sub">3 hiders survived the night!</p>
+      <div class="reward-earned-row" id="result-rewards"></div>
+      <div class="result-stats" id="result-stats"></div>
+      <div class="result-actions">
+        <button id="btn-play-again" class="btn-play full-w"><span>PLAY AGAIN</span><span>▶</span></button>
+        <button id="btn-back-home" class="sec-btn">🏠 CHARACTER LOBBY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Floating Toast (Home/Shop/Settings notifications) -->
+  <div id="global-toast" class="global-toast hidden"></div>
+
+  <!-- Tilted In-Game Landscape Keyboard (Always matches Game POV when in Auto-Landscape!) -->
+  <div id="landscape-kbd" class="landscape-kbd hidden" role="dialog" aria-label="Landscape Keyboard">
+    <div class="lkbd-preview-bar">
+      <span id="lkbd-label" class="lkbd-label">TYPE</span>
+      <div id="lkbd-preview" class="lkbd-preview"></div>
+      <button type="button" id="lkbd-done" class="lkbd-done-btn">DONE ✓</button>
+    </div>
+    <div id="lkbd-keys" class="lkbd-keys"></div>
+  </div>
+  </div><!-- /#app-viewport -->
+
+  <!-- Three.js r128 UMD + Online Multiplayer Client + Game Engine -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="multiplayer.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
